@@ -2,7 +2,7 @@
 
 **Auteur :** Ali EL MOUDEN  
 **Numéro d'Apogée :** `25034860`  
-**Formation :** Master IAE — Semestre 3 (Université Ibn Zohr, Faculté des Sciences Appliquées d'Aït Melloul)  
+**Formation :** Master IAE — Semestre 3 (Université Ibn Zohr, Faculté des Sciences Appliquées d'Aït Melloul)
 
 ---
 
@@ -23,7 +23,7 @@ Le pipeline fonctionne de bout en bout en temps réel :
 Le circuit simulé (`diagram.json`) relie l'ESP32 DevKit v1 à 4 LEDs via des résistances de limitation de courant de $220\ \Omega$ :
 
 | Classe | Geste | Broche ESP32 | Couleur LED |
-| :---: | :--- | :---: | :--- |
+| :--- | :--- | :--- | :--- |
 | **0** | Repos (*Idle*) | `GPIO 23` (`D23`) | Rouge (`led0`) |
 | **1** | Cercle (*Circle*) | `GPIO 21` (`D21`) | Verte (`led1`) |
 | **2** | Ligne (*Line*) | `GPIO 19` (`D19`) | Bleue (`led2`) |
@@ -89,32 +89,44 @@ python -c "data = open('gesture_model_int8_25034860.tflite', 'rb').read(); lines
 
 ## Résultats et validation expérimentale
 
-### Étape 1 — Broker Mosquitto et flux capteur Python (`test_mqtt.py`)
+### 1. Environnement VS Code & Initialisation de l'espace de travail
+Configuration de l'environnement de développement sous VS Code avec découverte des projets PlatformIO (`TinyML_Gesture_Wokwi` et `tp2_files`).
+
+![Environnement VS Code](figures/vscode_env.png)
+
+### 2. Broker Mosquitto et flux capteur Python (`test_mqtt.py`)
 Le broker Mosquitto écoute sur le port `1883` et reçoit les paquets JSON publiés par `phyphox`. Le script Python trace en direct les accélérations sur les trois axes $(x, y, z)$.
 
 ![Démarrage Mosquitto](figures/mosquitto_start.png)
 ![Courbes accéléromètre en direct](figures/xyz_live.png)
 
-### Étape 2 — Validation matérielle et réception MQTT sur ESP32 (`mqtt_test.cpp`)
+### 3. Câblage Wokwi et démarrage de l'ESP32
+Validation du schéma électronique dans Wokwi (ESP32 DevKit v1 + 4 LEDs et résistances $220\ \Omega$) et vérification du démarrage du bootloader (`rst:0x1 POWERON_RESET`, `entry 0x400805dc`).
+
+![Bootloader ESP32 Wokwi](figures/wokwi_boot.png)
+![Simulation Wokwi initiale](figures/wokwi_init.png)
+
+### 4. Réception MQTT sur ESP32 (`mqtt_test.cpp`)
 L'ESP32 virtuel se connecte au réseau `Wokwi-GUEST`, atteint le broker hôte via `host.wokwi.internal:1883` et reçoit les échantillons JSON sur le topic `tinyml/tp2/25034860/acc`.
 
-![Réception MQTT dans Wokwi](figures/wokwi_mqtt_rx.png)
+![Réception MQTT sur Wokwi](figures/wokwi_mqtt_rx.png)
 
-### Étape 3 — Inférence TinyML en temps réel et pilotage des LEDs (`main.cpp`)
+### 5. Inférence TinyML en temps réel et pilotage des LEDs (`main.cpp`)
 Le modèle INT8 s'exécute sur l'ESP32 avec une latence d'inférence moyenne comprise entre **366 ms et 391 ms** (`invoke_us`), sans saturation d'entrée (`saturation: 0`). Chaque prédiction validée (`decision` $\neq -1$) active la LED correspondante :
 
 * **Classe 0 (Repos) — LED Rouge (`D23`) :** score de confiance $\approx 0.996$
-* **Classe 1 (Cercle) — LED Verte (`D21`) :** score de confiance $\approx 0.867 - 0.961$
-* **Classe 2 (Ligne) — LED Bleue (`D19`) :** score de confiance $\approx 0.996$
-* **Classe 3 (Zigzag) — LED Jaune (`D18`) :** activée lors des mouvements oscillatoires rapides
+  ![Prédiction Classe 0 - LED Rouge](figures/pred_class0_red.png)
 
-![Inférence Classe 0 LED Rouge](figures/pred_class0_red.png)
-![Inférence Classe 1 LED Verte](figures/pred_class1_green.png)
-![Test LED Jaune](figures/led3_yellow.png)
+* **Classe 1 (Cercle) — LED Verte (`D21`) :** score de confiance $\approx 0.867 - 0.961$
+  ![Prédiction Classe 1 - LED Verte](figures/pred_class1_green.png)
+  ![LED Verte allumée](figures/led1_green.png)
+
+* **Classe 3 (Zigzag) — LED Jaune (`D18`) :** activée lors des mouvements oscillatoires rapides
+  ![LED Jaune allumée](figures/led3_yellow.png)
 
 ---
 
 ## Analyse rapide
 
-* **Stabilité de décision :** Le mécanisme de rejet (`decision: -1` lorsque la confiance est insuffisante, ex. scores équilibrés `[0.33, 0.33, 0.33]`) évite les faux déclenchements de LEDs lors des transitions entre deux gestes.
+* **Stabilité de décision :** Le mécanisme de rejet (`decision: -1` lorsque la confiance est insuffisante, par exemple avec des scores équilibrés `[0.33, 0.33, 0.33]`) évite les faux déclenchements de LEDs lors des transitions entre deux gestes.
 * **Performances embarquées :** L'exécution sur ESP32 simulé dans Wokwi tourne autour de $60\%$ à $99\%$ de vitesse temps réel, ce qui explique une durée `invoke_us` d'environ $370\,000\ \mu\text{s}$ en simulation (nettement plus rapide sur matériel ESP32 physique).
