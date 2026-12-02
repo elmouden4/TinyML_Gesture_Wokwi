@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<phyphox version="1.11">
+
+  <title>Accelerometer MQTT/JSON</title>
+  <category>TinyML</category>
+  <description>Sends timestamped accelerometer t,x,y,z via MQTT/JSON.</description>
+
+  <!-- Buffers -->
+  <data-containers>
+    <container size="64">AccX</container>
+    <container size="64">AccY</container>
+    <container size="64">AccZ</container>
+    <container size="64">AccT</container>
+  </data-containers>
+
+  <!-- Phone sensor input -->
+  <input>
+    <sensor type="accelerometer" rate="50" average="true">
+      <output component="x">AccX</output>
+      <output component="y">AccY</output>
+      <output component="z">AccZ</output>
+      <output component="t">AccT</output>
+    </sensor>
+  </input>
+
+  <analysis sleep="0.02" />
+
+  <!-- MQTT/JSON output -->
+
+
+  <!-- UI (must use <input> tags) -->
+  <views>
+    <view label="Live">
+      <info label="Press Play. This publishes {t,x,y,z} to MQTT." />
+
+      <value label="ax (m/s²)" precision="3">
+        <input>AccX</input>
+      </value>
+      <value label="ay (m/s²)" precision="3">
+        <input>AccY</input>
+      </value>
+      <value label="az (m/s²)" precision="3">
+        <input>AccZ</input>
+      </value>
+
+      <!-- Graph: time on X is enabled by default; we plot Y series -->
+      <graph label="Accelerometer" labelX="Temps (s)" labelY="m/s²">
+        <input axis="x">AccT</input>
+        <input axis="y">AccX</input>
+        <input axis="x">AccT</input>
+        <input axis="y">AccY</input>
+        <input axis="x">AccT</input>
+        <input axis="y">AccZ</input>
+      </graph>
+    </view>
+  </views>
+
+  <network>
+    <connection
+      service="mqtt/json"
+      address="192.168.110.138:1883"
+      sendTopic="tinyml/tp2/25034860/acc"
+      interval="0.2">
+
+      <send id="t" type="buffer" datatype="array" keep="false">AccT</send>
+      <send id="x" type="buffer" datatype="array" keep="false">AccX</send>
+      <send id="y" type="buffer" datatype="array" keep="false">AccY</send>
+      <send id="z" type="buffer" datatype="array" keep="false">AccZ</send>
+
+    </connection>
+  </network>
+
+</phyphox>
